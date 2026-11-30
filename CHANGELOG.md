@@ -1,3 +1,16 @@
+# 0.7.1
+
+* Upgrade E-Bill to 0.6.2 (with new propagation)
+* Added a boolean `restore` to MainConfig, which can be set via `EBILL__RESTORE`
+    * If this is set, the service runs recovery with the given seed phrase before starting up and then continues running without a need to restart after recovery
+        * This should only be done on an **empty database** (there is a startup-guard in-place to check if there are non-system tables)
+        * The `restore` flag should be set only once - subsequent starts should set `restore` to false again
+        * `restore` and `create_identity_if_none_exists` are mutually exclusive and the service fails if both are set
+    * The old `PUT /v1/admin/identity/seed/recover` endpoint was removed
+* Remove the `restart_nostr_consumer_interval_secs` config flag, as well as the whole hacky regular restart implementation
+    * E-Bill 0.6.1 has automatic catch-up mechanisms built-in
+    * In addition, there is a recent dm catch-up job, that can be configured to run more frequently, which discovers new chain invites and runs at a default 30 sec interval
+
 # 0.5.2
 
 * Upgrade E-Bill

@@ -35,6 +35,10 @@ mod error;
 mod web;
 // ----- end imports
 
+fn default_recent_dm_catchup_interval_seconds() -> u64 {
+    30
+}
+
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct AppConfig {
     pub ebill_db: ConnectionConfig,
@@ -51,6 +55,8 @@ pub struct AppConfig {
     pub identity_config: IdentityConfig,
     /// base url of the ens-service, admin notifications are disabled if not set
     pub ens_url: Option<url::Url>,
+    #[serde(default = "default_recent_dm_catchup_interval_seconds")]
+    pub recent_dm_catchup_interval_seconds: u64,
 }
 
 #[derive(Debug, Clone, Default, serde::Deserialize)]
@@ -186,6 +192,7 @@ impl AppController {
             db.bill_store.clone(),
             db.company_store.clone(),
             db.identity_store.clone(),
+            cfg.bitcoin_network(),
         ));
 
         Self {
@@ -211,10 +218,6 @@ pub fn routes(ctrl: AppController) -> Router {
         .route(
             EbillClient::BACKUP_SEED_PHRASE_EP_V1,
             get(web::get_seed_phrase),
-        )
-        .route(
-            EbillClient::RESTORE_FROM_SEED_PHRASE_EP_V1,
-            put(web::recover_from_seed_phrase),
         )
         .route(EbillClient::GET_BILLS_EP_V1, get(web::get_bills))
         .route(EbillClient::GET_BILL_EP_V1, get(web::get_bill_detail))
