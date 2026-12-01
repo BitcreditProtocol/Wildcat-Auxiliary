@@ -87,7 +87,14 @@ pub fn build_admin_notification_body(
     let context = AdminNotificationEmail {
         logo_link: logo_url.to_owned(),
         title,
-        fields: map_to_fields(fields),
+        fields: map_to_fields(fields, |key, value| {
+            let section = match key {
+                "bill_id" => "bills",
+                "quote_id" => "quotes",
+                _ => return None,
+            };
+            dashboard_link(wdc_dashboard_url, section, value).ok()
+        }),
         action,
     };
     Ok(tt.render("mail", &context)?)
@@ -188,6 +195,30 @@ mod tests {
         assert!(body.contains("Go to quote"));
         assert!(body.contains("Some extra"));
         assert!(body.contains(NOT_AVAILABLE));
+    }
+
+    #[test]
+    fn id_fields_are_clickable() {
+        let body = render(NotificationRequest::EbillMatured {
+            fields: bill_fields(),
+        });
+        assert!(body.contains(
+            r#"<a href="https://dashboard.example.com/bills/bitcrmAoSjEdQG58" style="color:#111111; text-decoration:underline;">bitcrmAoSjEdQG58</a>"#
+        ));
+
+        let fields = HashMap::from([("quote_id".to_owned(), "q-123".to_owned())]);
+        let body = render(NotificationRequest::NewEbillQuote { fields });
+        assert!(body.contains(
+            r#"<a href="https://dashboard.example.com/quotes/q-123" style="color:#111111; text-decoration:underline;">q-123</a>"#
+        ));
+    }
+
+    #[test]
+    fn non_id_fields_are_not_links() {
+        let body = render(NotificationRequest::EbillRepaid {
+            fields: bill_fields(),
+        });
+        assert!(!body.contains(">Ebills prod</a>"));
     }
 
     #[test]
