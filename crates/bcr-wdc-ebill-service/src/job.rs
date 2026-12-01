@@ -15,10 +15,13 @@ use bcr_ebill_core::{
         blockchain::bill::participant::{BillIdentParticipant, BillParticipant},
     },
 };
+use bcr_ebill_transport::NostrConsumer;
 use bcr_wdc_ebill_service::AppController;
-use tokio::time::{interval, sleep};
+use tokio::time::{MissedTickBehavior, interval, sleep};
 use tracing::{error, info, warn};
 // ----- end imports
+
+const RECENT_DM_CATCHUP_LIMIT: usize = 1000;
 
 pub async fn run(
     app: AppController,
@@ -102,6 +105,25 @@ async fn run_check_bill_events(
         error!("Error while running Check Bill Events Job: {e}");
     }
     info!("Finished running Check Bill Events Job");
+}
+
+/// Periodically discover recent private messages independently of the job runner
+pub async fn run_recent_dm_catchup(recent_dm_catchup_interval: Duration, consumer: NostrConsumer) {
+    let mut tick = interval(recent_dm_catchup_interval);
+    tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+
+    info!("Recent private-message catch-up job started");
+    // Skip the first tick because ebill-core already starts its own historical catch-up
+    tick.tick().await;
+    loop {
+        tick.tick().await;
+        if let Err(e) = consumer
+            .catch_up_recent_private_events(RECENT_DM_CATCHUP_LIMIT)
+            .await
+        {
+            warn!("Recent private-message catch-up failed: {e}");
+        }
+    }
 }
 
 #[derive(Debug, Default)]

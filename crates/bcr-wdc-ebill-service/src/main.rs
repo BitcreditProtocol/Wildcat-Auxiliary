@@ -4,12 +4,17 @@ use bcr_ebill_api::{CourtConfig, DevModeConfig, MintConfig, NostrConfig, Payment
 use bcr_ebill_core::protocol::{
     OptionalPostalAddress, Timestamp, blockchain::identity::IdentityType, crypto::BcrKeys,
 };
-use bcr_ebill_transport::{
-    chain_keys::ChainKeyService, create_nostr_clients, create_nostr_consumer,
-};
 use std::sync::Arc;
 use std::{env, str::FromStr};
+use tokio::sync::oneshot;
 // ----- extra library imports
+use bcr_ebill_api::{
+    external::mint::MintClient, service::transport_service::restore::RestoreAccountApi,
+};
+use bcr_ebill_transport::{
+    PushService, create_nostr_clients, create_nostr_consumer, create_restore_account_service,
+};
+use sqlx::{Connection, PgConnection};
 use std::fs;
 use std::path::Path;
 use tokio::signal;
@@ -18,6 +23,7 @@ use tracing_subscriber::{
     filter::{LevelFilter, Targets},
     prelude::*,
 };
+
 // ----- local modules
 mod job;
 // ----- end imports
@@ -29,7 +35,9 @@ struct MainConfig {
     bind_address: std::net::SocketAddr,
     appcfg: bcr_wdc_ebill_service::AppConfig,
     log_level: String,
-    restart_nostr_consumer_interval_secs: Option<u64>,
+    /// Restore an existing account into a fresh database before starting the normal runtime
+    #[serde(default)]
+    restore: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -60,6 +68,15 @@ async fn main() {
     let maincfg: MainConfig = settings
         .try_deserialize()
         .expect("Failed to parse ebill config");
+
+    assert!(
+        !maincfg.restore || !maincfg.appcfg.create_identity_if_none_exists,
+        "Restore mode requires create_identity_if_none_exists=false"
+    );
+    assert!(
+        maincfg.appcfg.recent_dm_catchup_interval_seconds > 0,
+        "recent_dm_catchup_interval_seconds must be greater than zero"
+    );
 
     ensure_temp_dir(&maincfg.appcfg.ebill_db.temp_files_path)
         .expect("couldn't create temp files dir");
@@ -133,6 +150,12 @@ async fn main() {
         },
     });
 
+    // make sure we have a fresh DB if we're restoring
+    if maincfg.restore {
+        info!("Checking fresh database for account restoration");
+        ensure_fresh_restore_database(&api_config.db_conf.connection_string).await;
+    }
+
     // initialize DB context
     let db = bcr_ebill_api::get_db_context(api_config.clone(), &keys_from_mnemonic)
         .await
@@ -144,17 +167,11 @@ async fn main() {
         .expect("Couldn't set, or check btc network");
 
     // initialize identity keys from mnemonic, if they're not set
-    let keys = match db.identity_store.get_key_pair().await {
-        Ok(keys) => keys,
-        Err(_) => {
-            info!("No key pair found - setting it from given mnemonic");
-            db.identity_store
-                .save_key_pair(&keys_from_mnemonic, &seedcfg.mnemonic.to_string())
-                .await
-                .expect("Could not create key from mnemonic");
-            keys_from_mnemonic.clone()
-        }
-    };
+    let keys = db
+        .identity_store
+        .get_or_create_key_pair(&keys_from_mnemonic, &seedcfg.mnemonic.to_string())
+        .await
+        .expect("Could not initialize or validate identity keys");
 
     if keys != keys_from_mnemonic {
         panic!("Keys from mnemonic don't match keys in the database");
@@ -163,6 +180,42 @@ async fn main() {
     let local_node_id = NodeId::new(keys.pub_key(), api_config.bitcoin_network());
     info!("Local node id: {local_node_id}");
     info!("Local npub as hex: {:?}", local_node_id.npub().to_hex());
+
+    // restore the identity for the given mnemonic
+    if maincfg.restore {
+        info!("Starting account restoration");
+
+        let recovery_service = create_restore_account_service(
+            api_config.clone(),
+            &keys,
+            Arc::new(PushService::new()),
+            Arc::new(MintClient::new(api_config.clone())),
+        )
+        .await
+        .expect("Failed to create account restoration service");
+
+        recovery_service
+            .restore_account()
+            .await
+            .expect("Account restoration failed");
+
+        drop(recovery_service);
+
+        match db.identity_store.get().await {
+            Ok(_) => {
+                info!("Restoration finished; identity recovered");
+            }
+            Err(bcr_ebill_persistence::Error::NoSuchEntity(_, _)) => {
+                warn!(
+                    "Restoration finished without an available identity. Background recovery will continue"
+                );
+            }
+            Err(e) => {
+                panic!("Could not read identity after restoration: {e}");
+            }
+        }
+        info!("Starting normal runtime. Disable restore mode before the next service restart");
+    }
 
     // set up nostr clients for existing identities
     let nostr_client = create_nostr_clients(
@@ -185,9 +238,10 @@ async fn main() {
     // wait a few seconds to make sure we're connected
     tokio::time::sleep(std::time::Duration::from_secs(5)).await;
 
-    // create identity if it doesn't exist and the flag for initializing a default identity is set
+    // create identity if we don't restore and it doesn't exist and the flag for initializing a default identity is set
     // this is only useful, if we start an identity from scratch, otherwise we want to just recover a seed
-    if maincfg.appcfg.create_identity_if_none_exists
+    if !maincfg.restore
+        && maincfg.appcfg.create_identity_if_none_exists
         && !app.identity_service.identity_exists().await
     {
         info!("No identity found - creating from config");
@@ -226,7 +280,7 @@ async fn main() {
 
     // run jobs in background
     let app_clone = app.clone();
-    tokio::spawn(async move {
+    let job_handle = tokio::spawn(async move {
         job::run(
             app_clone.clone(),
             notification_client,
@@ -241,11 +295,7 @@ async fn main() {
         nostr_client.clone(),
         app.contact_service.clone(),
         app.push_service.clone(),
-        std::sync::Arc::new(ChainKeyService::new(
-            db_clone.bill_store.clone(),
-            db_clone.company_store.clone(),
-            db_clone.identity_store.clone(),
-        )),
+        app.chain_key_service.clone(),
         db_clone.clone(),
         app.mint_client.clone(),
         api_config.clone(),
@@ -253,42 +303,58 @@ async fn main() {
     .await
     .expect("Failed to create Nostr consumer");
 
-    let nostr_consumer_restart_interval =
-        maincfg.restart_nostr_consumer_interval_secs.unwrap_or(240);
-
-    // run nostr consumer in the background and restart regularly so we don't drop events
+    let recent_dm_catchup_interval =
+        std::time::Duration::from_secs(maincfg.appcfg.recent_dm_catchup_interval_seconds);
+    let (nostr_shutdown_tx, mut nostr_shutdown_rx) = oneshot::channel::<()>();
     let nostr_handle = tokio::spawn(async move {
-        info!(
-            "Starting Nostr Consumer Loop - restart interval {}s",
-            nostr_consumer_restart_interval
-        );
-        let interval = std::time::Duration::from_secs(nostr_consumer_restart_interval);
+        info!("Starting Nostr consumer supervisor");
 
         loop {
-            let mut joinset = nostr_consumer.start().await.expect("nostr consumer failed");
-
-            // for each interval, or if a task exits, we re-start the consumer
-            let reason = tokio::select! {
-                _ = tokio::time::sleep(interval) => "interval elapsed",
-                _ = joinset.join_next() => "a task finished",
+            let result = tokio::select! {
+                biased;
+                _ = &mut nostr_shutdown_rx => break,
+                result = nostr_consumer.start() => result,
             };
 
-            info!("Restarting nostr consumer - reason: {reason}");
-
-            joinset.abort_all();
-
-            // flush tasks, so we don't leak tasks
-            while joinset.join_next().await.is_some() {
-                info!("Nostr consumer task shutdown");
+            match result {
+                Ok(mut tasks) => {
+                    tasks.spawn(job::run_recent_dm_catchup(
+                        recent_dm_catchup_interval,
+                        nostr_consumer.clone(),
+                    ));
+                    info!("Nostr consumer started with {} tasks", tasks.len());
+                    let shutting_down = tokio::select! {
+                        biased;
+                        _ = &mut nostr_shutdown_rx => true,
+                        result = tasks.join_next() => {
+                            warn!(
+                                "Nostr consumer task exited unexpected: {result:?}"
+                            );
+                            false
+                        }
+                    };
+                    // Abort and join the remaining consumer tasks
+                    tasks.shutdown().await;
+                    if shutting_down {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    warn!("Failed to start Nostr consumer: {e}");
+                }
             }
 
-            // unsubscribe all, so we re-subscribe again on re-connect
-            if let Ok(cl) = nostr_client.client().await
-                && let Err(e) = cl.unsubscribe_all().await
-            {
-                warn!("Failed to unsubscribe before reconnect: {e}");
+            // wait a bit before restart to avoid a quick restart loop
+            tokio::select! {
+                biased;
+                _ = &mut nostr_shutdown_rx => break,
+                _ = tokio::time::sleep(
+                    std::time::Duration::from_secs(2),
+                ) => {}
             }
+            info!("Restarting Nostr consumer after failure");
         }
+        info!("Nostr consumer supervisor stopped");
     });
 
     // run web server
@@ -304,15 +370,54 @@ async fn main() {
         "E-Bill Service running at http://{} with config: {:?}",
         &maincfg.bind_address, &config_to_log
     );
-    axum::serve(listener, router)
+    let server_result = axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal())
-        .await
-        .expect("Failed to start server");
-    nostr_handle.abort();
+        .await;
+    info!("Stopping background workers");
+    job_handle.abort();
+    let _ = job_handle.await;
+    let _ = nostr_shutdown_tx.send(());
+    if let Err(e) = nostr_handle.await {
+        warn!("Nostr consumer supervisor exited with error: {e}");
+    }
+    app.notification_service.stop_propagation_retries();
+    info!("Background worker shutdown requested");
+    server_result.expect("Failed to run server");
 }
 
 fn ensure_temp_dir(path: &Path) -> std::io::Result<()> {
     fs::create_dir_all(Path::new(path))
+}
+
+// makes sure the database is empty for restoration
+async fn ensure_fresh_restore_database(connection_string: &str) {
+    let mut connection = PgConnection::connect(connection_string)
+        .await
+        .expect("Could not connect to restoration database");
+    let has_tables: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_class AS c
+            JOIN pg_catalog.pg_namespace AS n
+                ON n.oid = c.relnamespace
+            WHERE n.nspname <> 'information_schema'
+              AND n.nspname !~ '^pg_'
+              AND c.relkind IN ('r', 'p', 'f', 'm')
+        )
+        "#,
+    )
+    .fetch_one(&mut connection)
+    .await
+    .expect("Could not inspect restoration database");
+    assert!(
+        !has_tables,
+        "Restore requires a fresh PostgreSQL database without existing application tables"
+    );
+    connection
+        .close()
+        .await
+        .expect("Could not close restoration database connection");
 }
 
 async fn shutdown_signal() {

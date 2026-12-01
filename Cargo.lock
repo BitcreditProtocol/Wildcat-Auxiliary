@@ -706,7 +706,7 @@ dependencies = [
  "cdk-common",
  "ciborium",
  "infer",
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "rand 0.8.8",
  "reqwest 0.13.5",
  "secp256k1 0.29.100",
@@ -724,8 +724,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-api"
-version = "0.6.1"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=70297eb#70297eb99d36f99b9805fff3c47bb070bce1a90a"
+version = "0.6.2"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=6d07a06892538860d95405ab98df83892c59cf49#6d07a06892538860d95405ab98df83892c59cf49"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -741,7 +741,7 @@ dependencies = [
  "infer",
  "log",
  "miniscript",
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "rand 0.10.4",
  "reqwest 0.13.5",
  "serde",
@@ -756,8 +756,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-core"
-version = "0.6.1"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=70297eb#70297eb99d36f99b9805fff3c47bb070bce1a90a"
+version = "0.6.2"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=6d07a06892538860d95405ab98df83892c59cf49#6d07a06892538860d95405ab98df83892c59cf49"
 dependencies = [
  "ammonia",
  "bcr-common",
@@ -769,7 +769,7 @@ dependencies = [
  "email_address",
  "log",
  "miniscript",
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "once_cell",
  "rust_decimal",
  "serde",
@@ -784,8 +784,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-persistence"
-version = "0.6.1"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=70297eb#70297eb99d36f99b9805fff3c47bb070bce1a90a"
+version = "0.6.2"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=6d07a06892538860d95405ab98df83892c59cf49#6d07a06892538860d95405ab98df83892c59cf49"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -795,7 +795,7 @@ dependencies = [
  "borsh",
  "futures",
  "log",
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "serde",
  "serde_json",
  "sqlx",
@@ -808,8 +808,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-transport"
-version = "0.6.1"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=70297eb#70297eb99d36f99b9805fff3c47bb070bce1a90a"
+version = "0.6.2"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=6d07a06892538860d95405ab98df83892c59cf49#6d07a06892538860d95405ab98df83892c59cf49"
 dependencies = [
  "async-broadcast",
  "async-trait",
@@ -821,8 +821,8 @@ dependencies = [
  "borsh",
  "futures",
  "log",
- "nostr 0.45.7",
- "nostr-sdk 0.45.6",
+ "nostr 0.45.8",
+ "nostr-sdk 0.45.7",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-demo-faucet"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "bcr-common",
  "bitcoin",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-ebill-service"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -870,6 +870,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_repr",
+ "sqlx",
  "thiserror 2.0.21",
  "time",
  "tokio",
@@ -882,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-eic-service"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -913,7 +914,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-ens-service"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -942,7 +943,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-relay"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -969,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-shared"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4072,9 +4073,9 @@ dependencies = [
 
 [[package]]
 name = "nostr"
-version = "0.45.7"
+version = "0.45.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7a55567533eb00df5a6e2855f229e2092f593ab67c97aff7521fdfe55cf0383"
+checksum = "a13aa55e808f976a14a1777952438e40f1d12b42c0f080ba03733be9e6d0f795"
 dependencies = [
  "base64 0.22.1",
  "bech32 0.12.0",
@@ -4110,7 +4111,7 @@ version = "0.45.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "309950383c9854ca413d195705400e78b1376aedc48f3256754a86c609c047e8"
 dependencies = [
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "opaquerr",
 ]
 
@@ -4129,7 +4130,7 @@ version = "0.45.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ea822fd48ff6b84b81ddf84169e6edf1dc0bc9b312c8e41685b2278debaac3d"
 dependencies = [
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "opaquerr",
 ]
 
@@ -4182,9 +4183,9 @@ dependencies = [
 
 [[package]]
 name = "nostr-sdk"
-version = "0.45.6"
+version = "0.45.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6241efa2469244b0c40ad9b32172d07e363a537cb822d3d5ba8c3a78e2829746"
+checksum = "ffe41c8d0f3eb4f29cca139aa7901ac9ca0453bcb994d4f9613f0f774ce867c6"
 dependencies = [
  "async-utility",
  "async-wsocket",
@@ -4192,7 +4193,7 @@ dependencies = [
  "futures",
  "lru 0.18.5",
  "negentropy",
- "nostr 0.45.7",
+ "nostr 0.45.8",
  "nostr-database 0.45.2",
  "nostr-gossip 0.45.1",
  "opaquerr",
@@ -6640,7 +6641,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
