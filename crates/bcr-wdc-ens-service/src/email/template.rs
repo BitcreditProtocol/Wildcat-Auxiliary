@@ -80,6 +80,7 @@ pub struct MailField {
     pub label: String,
     pub value: String,
     pub mono: bool,
+    pub link: Option<url::Url>,
 }
 
 const KNOWN_FIELDS: &[(&str, &str, bool)] = &[
@@ -101,12 +102,16 @@ fn humanize_key(key: &str) -> String {
     }
 }
 
-pub fn map_to_fields(mut map: HashMap<String, String>) -> Vec<MailField> {
+pub fn map_to_fields(
+    mut map: HashMap<String, String>,
+    link_for: impl Fn(&str, &str) -> Option<url::Url>,
+) -> Vec<MailField> {
     let mut fields = Vec::with_capacity(map.len());
     for (key, label, mono) in KNOWN_FIELDS {
         if let Some(value) = map.remove(*key) {
             fields.push(MailField {
                 label: (*label).to_owned(),
+                link: link_for(key, &value),
                 value,
                 mono: *mono,
             });
@@ -116,6 +121,7 @@ pub fn map_to_fields(mut map: HashMap<String, String>) -> Vec<MailField> {
     rest.sort_by(|a, b| a.0.cmp(&b.0));
     fields.extend(rest.into_iter().map(|(key, value)| MailField {
         label: humanize_key(&key),
+        link: link_for(&key, &value),
         value,
         mono: false,
     }));
@@ -177,7 +183,7 @@ impl AdminNotificationEmail {
                                     {{ for field in fields }}
                                     <tr>
                                         <td style="padding:12px 16px; {{ if not @first }}border-top:1px solid #efefef; {{ endif }}color:#8d8579; white-space:nowrap; vertical-align:top; width:140px;">{field.label}</td>
-                                        <td style="padding:12px 16px; {{ if not @first }}border-top:1px solid #efefef; {{ endif }}font-weight:500; word-break:break-all;{{ if field.mono }} font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px;{{ endif }}">{field.value}</td>
+                                        <td style="padding:12px 16px; {{ if not @first }}border-top:1px solid #efefef; {{ endif }}font-weight:500; word-break:break-all;{{ if field.mono }} font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px;{{ endif }}">{{ if field.link }}<a href="{field.link}" style="color:#111111; text-decoration:underline;">{field.value}</a>{{ else }}{field.value}{{ endif }}</td>
                                     </tr>
                                     {{ endfor }}
                                 </table>
