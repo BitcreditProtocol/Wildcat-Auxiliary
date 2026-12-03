@@ -561,8 +561,10 @@ mod tests {
             cfg: crate::AppConfig {
                 host_url: Url::parse("http://localhost:8080").unwrap(),
                 max_file_size_bytes: 10_000_000, // 10MB
+                push_enabled: true,
             },
             file_store: mock_store,
+            device_store: Arc::new(crate::push::device_store::MemoryDeviceStore::default()),
             http_client: Arc::new(reqwest::Client::new()),
         }
     }
