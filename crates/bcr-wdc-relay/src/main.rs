@@ -1,6 +1,7 @@
 mod auth;
 mod blossom;
 mod db;
+mod push;
 mod rate_limit;
 mod relay;
 
@@ -23,6 +24,7 @@ use deadpool_postgres::Pool;
 use deadpool_postgres::RecyclingMethod;
 use nostr::types::Url;
 use nostr_sdk::local_relay::LocalRelay;
+use push::device_store::DeviceStoreApi;
 use relay::RelayConfig;
 use serde::Serialize;
 use std::{net::SocketAddr, sync::Arc};
@@ -67,9 +69,19 @@ async fn main() -> Result<()> {
         .route("/relay_features", get(features_handler))
         .route("/health", get(health))
         .route("/", any(websocket_handler))
-        .fallback(handle_404)
-        .with_state(app_state)
-        .layer(cors);
+        .fallback(handle_404);
+    let app = if app_state.cfg.push_enabled {
+        app.route(
+            "/push",
+            put(push::handle_device)
+                .delete(push::handle_device)
+                .layer(DefaultBodyLimit::max(push::MAX_BODY_BYTES)),
+        )
+    } else {
+        app
+    }
+    .with_state(app_state)
+    .layer(cors);
 
     info!("Listening on {}", &config.listen_address);
     if let Ok(listener) = tokio::net::TcpListener::bind(&config.listen_address).await {
@@ -108,13 +120,20 @@ struct RelayFeature {
 }
 
 /// An endpoint to check the capabilities of this relay in the context of our custom relay implementations
-async fn features_handler() -> impl IntoResponse {
+async fn features_handler(State(state): State<AppState>) -> impl IntoResponse {
+    let mut features = vec![RelayFeature {
+        name: "file_upload".to_string(),
+        version: "1".to_string(),
+    }];
+    if state.cfg.push_enabled {
+        features.push(RelayFeature {
+            name: "push".to_string(),
+            version: "1".to_string(),
+        });
+    }
     let features = RelayFeatures {
         relay_version: "0.1.0".to_string(),
-        features: vec![RelayFeature {
-            name: "file_upload".to_string(),
-            version: "1".to_string(),
-        }],
+        features,
     };
     (StatusCode::OK, Json(features)).into_response()
 }
@@ -133,6 +152,7 @@ pub async fn health() -> &'static str {
 struct AppConfig {
     pub host_url: Url,
     pub max_file_size_bytes: usize,
+    pub push_enabled: bool,
 }
 
 #[derive(Clone)]
@@ -140,6 +160,7 @@ struct AppState {
     pub relay: LocalRelay,
     pub cfg: AppConfig,
     pub file_store: Arc<dyn FileStoreApi>,
+    pub device_store: Arc<dyn DeviceStoreApi>,
     pub http_client: Arc<reqwest::Client>,
 }
 
@@ -159,12 +180,14 @@ impl AppState {
         );
 
         Ok(Self {
-            relay: relay::init(config, pool).await?,
+            relay: relay::init(config, pool, store.clone()).await?,
             cfg: AppConfig {
                 host_url: config.host_url.clone(),
                 max_file_size_bytes: config.max_file_size_bytes,
+                push_enabled: config.fcm_credentials_file.is_some(),
             },
             file_store: store.clone(),
+            device_store: store,
             http_client,
         })
     }
