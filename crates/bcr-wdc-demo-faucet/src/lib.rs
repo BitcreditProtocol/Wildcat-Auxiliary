@@ -1,6 +1,7 @@
 use bcr_common::{
     client::admin::quote::Client as QuoteClient,
     core::NodeId,
+    ecash::DEFAULT_CURRENCY_UNIT,
     wire::quotes::{InfoReply, InfoReplyDiscriminants, ListParam, UpdateQuoteResponse},
 };
 use std::collections::{HashMap, VecDeque};
@@ -86,11 +87,7 @@ pub async fn main_loop(
             // offer the quote
             let discounted = discount_sats(bill.sum, discount_percent, bill.maturity_date);
             let offer = match quote_client
-                .offer(
-                    pending_quote.id,
-                    bitcoin::Amount::from_sat(discounted),
-                    None,
-                )
+                .offer(pending_quote.id, discounted, DEFAULT_CURRENCY_UNIT, None)
                 .await
             {
                 Ok(o) => o,
@@ -107,7 +104,7 @@ pub async fn main_loop(
                     tracing::info!(
                         "Created an offer for quote {} with {} sat discount",
                         pending_quote.id,
-                        discounted.to_sat()
+                        discounted
                     );
                 }
             }

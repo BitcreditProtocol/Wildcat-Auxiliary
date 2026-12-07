@@ -1,5 +1,8 @@
 // ----- extra library imports
-use bcr_common::wire::{bill as wire_bill, contact as wire_contact, identity as wire_identity};
+use bcr_common::{
+    ecash::DEFAULT_CURRENCY_UNIT,
+    wire::{bill as wire_bill, contact as wire_contact, identity as wire_identity},
+};
 use bcr_ebill_core::{
     self as ebill_core,
     application::bill as ebill_bill,
@@ -418,6 +421,7 @@ pub(crate) fn bitcreditbill_balance2wire(
         issue_date,
         maturity_date,
         sum: input.data.sum.as_sat_string(),
+        unit: DEFAULT_CURRENCY_UNIT,
         paid: input.status.payment.paid,
     };
     Ok(output)
