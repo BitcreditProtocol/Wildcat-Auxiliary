@@ -7,7 +7,6 @@ license.workspace = true
 
 [dependencies]
 bcr-common = {workspace = true}
-bitcoin = {workspace = true, features = ["serde"]}
 config.workspace = true
 serde.workspace = true
 time = {workspace = true}

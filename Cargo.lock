@@ -837,7 +837,6 @@ name = "bcr-wdc-demo-faucet"
 version = "0.7.1"
 dependencies = [
  "bcr-common",
- "bitcoin",
  "config",
  "serde",
  "time",

@@ -18,15 +18,15 @@ pub enum Error {
 
     /// all errors originating from the bcr API service layer
     #[error("Service error: {0}")]
-    Service(Box<service::Error>),
+    Service(#[source] Box<service::Error>),
 
     /// all errors originating from the bcr API bill service layer
     #[error("Bill Service error: {0}")]
-    BillService(Box<service::bill_service::Error>),
+    BillService(#[source] Box<service::bill_service::Error>),
 
     /// all errors originating from the bcr API notification service layer
     #[error("Notification Service error: {0}")]
-    NotificationService(Box<bcr_ebill_api::service::transport_service::Error>),
+    NotificationService(#[source] Box<bcr_ebill_api::service::transport_service::Error>),
 
     /// all errors originating from validation
     #[error("Validation error: {0}")]
