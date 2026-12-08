@@ -18,15 +18,15 @@ pub enum Error {
 
     /// all errors originating from the bcr API service layer
     #[error("Service error: {0}")]
-    Service(#[from] service::Error),
+    Service(#[source] Box<service::Error>),
 
     /// all errors originating from the bcr API bill service layer
     #[error("Bill Service error: {0}")]
-    BillService(#[from] service::bill_service::Error),
+    BillService(#[source] Box<service::bill_service::Error>),
 
     /// all errors originating from the bcr API notification service layer
     #[error("Notification Service error: {0}")]
-    NotificationService(#[from] bcr_ebill_api::service::transport_service::Error),
+    NotificationService(#[source] Box<bcr_ebill_api::service::transport_service::Error>),
 
     /// all errors originating from validation
     #[error("Validation error: {0}")]
@@ -64,14 +64,32 @@ pub enum Error {
     ProtocolValidation(#[from] ProtocolValidationError),
 }
 
+impl From<service::Error> for Error {
+    fn from(err: service::Error) -> Self {
+        Self::Service(Box::new(err))
+    }
+}
+
+impl From<service::bill_service::Error> for Error {
+    fn from(err: service::bill_service::Error) -> Self {
+        Self::BillService(Box::new(err))
+    }
+}
+
+impl From<bcr_ebill_api::service::transport_service::Error> for Error {
+    fn from(err: bcr_ebill_api::service::transport_service::Error) -> Self {
+        Self::NotificationService(Box::new(err))
+    }
+}
+
 impl axum::response::IntoResponse for Error {
     fn into_response(self) -> axum::response::Response {
         tracing::error!("Error: {self}");
         match self {
             Error::Convert(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
-            Error::Service(e) => ServiceError(e).into_response(),
-            Error::BillService(e) => BillServiceError(e).into_response(),
-            Error::NotificationService(e) => ServiceError(e.into()).into_response(),
+            Error::Service(e) => ServiceError(*e).into_response(),
+            Error::BillService(e) => BillServiceError(*e).into_response(),
+            Error::NotificationService(e) => ServiceError((*e).into()).into_response(),
             Error::Validation(e) => ValidationError(e).into_response(),
             Error::FileDownload(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
             Error::IdentityType => (
