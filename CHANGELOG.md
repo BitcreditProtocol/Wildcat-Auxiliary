@@ -1,6 +1,6 @@
 # 0.7.1
 
-* Upgrade E-Bill to 0.6.2 (with new propagation)
+* Upgrade E-Bill to 0.6.3 (with new propagation)
 * Added a boolean `restore` to MainConfig, which can be set via `EBILL__RESTORE`
     * If this is set, the service runs recovery with the given seed phrase before starting up and then continues running without a need to restart after recovery
         * This should only be done on an **empty database** (there is a startup-guard in-place to check if there are non-system tables)
