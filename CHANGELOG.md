@@ -1,3 +1,7 @@
+# 0.8.0
+
+* Upgrade E-Bill to 0.7.0 (with fiat support)
+
 # 0.7.1
 
 * Upgrade E-Bill to 0.6.3 (with new propagation)

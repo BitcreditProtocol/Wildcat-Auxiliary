@@ -5,7 +5,8 @@ use std::{
 };
 // ----- extra library imports
 use bcr_common::{
-    client::admin::notification::Client as NotificationClient, core::BillId,
+    client::admin::notification::Client as NotificationClient,
+    core::{BillId, amount::Amount},
     wire::notification::NotificationRequest,
 };
 use bcr_ebill_core::{
@@ -199,12 +200,23 @@ async fn check_bill_events(
     Ok(())
 }
 
+fn format_bill_amount(amount: &Amount) -> String {
+    let unit = amount.unit.to_string().to_uppercase();
+    match amount.to_decimal() {
+        Ok(value) => format!("{value} {unit}"),
+        Err(e) => {
+            warn!("Could not format bill amount: {e}");
+            format!("{} {unit} (minor units)", amount.amount)
+        }
+    }
+}
+
 fn on_bill_matured(bill: &BitcreditBillResult, notification_client: &Option<NotificationClient>) {
     info!(
-        "Bill {} matured on {} - sum: {} sat",
+        "Bill {} matured on {} - sum: {}",
         bill.id,
         bill.data.maturity_date,
-        bill.data.sum.as_sat()
+        format_bill_amount(&bill.data.amount),
     );
     let request = NotificationRequest::EbillMatured {
         fields: bill_notification_fields(bill),
@@ -214,9 +226,9 @@ fn on_bill_matured(bill: &BitcreditBillResult, notification_client: &Option<Noti
 
 fn on_bill_repaid(bill: &BitcreditBillResult, notification_client: &Option<NotificationClient>) {
     info!(
-        "Bill {} repaid - sum: {} sat",
+        "Bill {} repaid - sum: {}",
         bill.id,
-        bill.data.sum.as_sat()
+        format_bill_amount(&bill.data.amount),
     );
     let request = NotificationRequest::EbillRepaid {
         fields: bill_notification_fields(bill),
@@ -237,7 +249,7 @@ fn bill_notification_fields(bill: &BitcreditBillResult) -> HashMap<String, Strin
         ),
         (
             String::from("amount"),
-            format!("{} sat", bill.data.sum.as_sat()),
+            format_bill_amount(&bill.data.amount),
         ),
         (
             String::from("maturity_date"),
@@ -259,4 +271,28 @@ fn send_notification(
             warn!("Failed to send admin notification: {e}");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bcr_common::ecash::CurrencyUnit;
+
+    #[test]
+    fn formats_bill_amounts_in_natural_units() {
+        let cases = [
+            (15_000, "sat", "15000 SAT"),
+            (10_000, "usd", "100.00 USD"),
+            (9_550, "usd", "95.50 USD"),
+            (1, "usd", "0.01 USD"),
+            (0, "usd", "0.00 USD"),
+        ];
+        for (value, unit, expected) in cases {
+            let amount = Amount {
+                amount: value,
+                unit: CurrencyUnit::new(unit).unwrap(),
+            };
+            assert_eq!(format_bill_amount(&amount), expected,);
+        }
+    }
 }

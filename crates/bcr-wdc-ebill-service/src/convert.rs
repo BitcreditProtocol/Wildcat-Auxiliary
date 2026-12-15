@@ -1,8 +1,5 @@
 // ----- extra library imports
-use bcr_common::{
-    ecash::DEFAULT_CURRENCY_UNIT,
-    wire::{bill as wire_bill, contact as wire_contact, identity as wire_identity},
-};
+use bcr_common::wire::{bill as wire_bill, contact as wire_contact, identity as wire_identity};
 use bcr_ebill_core::{
     self as ebill_core,
     application::bill as ebill_bill,
@@ -278,8 +275,7 @@ pub(crate) fn billdata_ebill2wire(input: ebill_bill::BillData) -> Result<wire_bi
         city_of_issuing: input.city_of_issuing.to_string(),
         country_of_payment: input.country_of_payment.to_string(),
         city_of_payment: input.city_of_payment.to_string(),
-        currency: input.sum.currency().code().to_owned(),
-        sum: input.sum.as_sat_string(),
+        amount: input.amount,
         files: input.files.into_iter().map(file_ebill2wire).collect(),
         active_notification: input.active_notification.map(notification_ebill2wire),
     };
@@ -374,9 +370,9 @@ pub(crate) fn billwaitingstatepaymentdata_ebill2wire(
 ) -> wire_bill::BillWaitingStatePaymentData {
     wire_bill::BillWaitingStatePaymentData {
         address_to_pay: input.address_to_pay.assume_checked().to_string(),
-        currency: input.sum.currency().code().to_owned(),
         time_of_request: input.time_of_request.inner(),
-        sum: input.sum.as_sat_string(),
+        rated_amount: input.rated_amount,
+        settlement_amount: input.settlement_amount,
         confirmations: input.confirmations,
         in_mempool: input.in_mempool,
         payment_deadline: input.payment_deadline.map(|t| t.inner()),
@@ -420,8 +416,7 @@ pub(crate) fn bitcreditbill_balance2wire(
         id: input.id,
         issue_date,
         maturity_date,
-        sum: input.data.sum.as_sat_string(),
-        unit: DEFAULT_CURRENCY_UNIT,
+        sum: input.data.amount,
         paid: input.status.payment.paid,
     };
     Ok(output)
@@ -467,8 +462,8 @@ pub(crate) fn bitcredithistoryblockpaymentdata_ebill2wire(
     input: bcr_ebill_core::protocol::blockchain::bill::BillHistoryBlockPaymentData,
 ) -> wire_bill::BillHistoryBlockPaymentData {
     wire_bill::BillHistoryBlockPaymentData {
-        currency: input.sum.currency().code().to_owned(),
-        sum: input.sum.as_sat_string(),
+        rated_amount: input.rated_amount,
+        recorded_settlement_amount: input.recorded_settlement_amount,
         payment_address: input.payment_address.assume_checked().to_string(),
     }
 }
@@ -547,8 +542,8 @@ pub(crate) fn bitcreditbillcallerpaymentstate_ebill2wire(
 ) -> wire_bill::BillCallerPaymentState {
     wire_bill::BillCallerPaymentState {
         time_of_request: input.time_of_request.inner(),
-        sum: input.sum.as_sat_string(),
-        currency: input.sum.currency().code().to_owned(),
+        rated_amount: input.rated_amount,
+        settlement_amount: input.settlement_amount,
         address_to_pay: input.address_to_pay.assume_checked().to_string(),
         status: bitcreditbillpaymentstatus_ebill2wire(input.status),
         payment_deadline: input.payment_deadline.inner(),

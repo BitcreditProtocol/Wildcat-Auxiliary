@@ -15,15 +15,19 @@ use bcr_ebill_api::{
     constants::MAX_DOCUMENT_FILE_SIZE_BYTES,
     service::{file_upload_service::detect_content_type_for_bytes, transport_service::ResyncMode},
 };
+use bcr_ebill_core::protocol::{
+    BlockId,
+    blockchain::bill::{BillOpCode, chain::validate_plaintext_chain_money},
+};
 use bcr_ebill_core::{
     application::{bill::BillPaymentState, identity::IdentityWithAll},
     protocol::{
-        City, Country, Currency, Date, Email, Identification, Name, ProtocolValidationError,
+        City, Country, Date, Email, Identification, Name, ProtocolValidationError,
         SchnorrSignature, Sha256Hash, Timestamp,
         blockchain::{
             Block, Blockchain,
             bill::{
-                BillBlock, BillBlockchain,
+                BillBlockchain,
                 chain::{
                     BillBlockPlaintextWrapper, get_bill_parties_from_chain_with_plaintext,
                     get_endorsees_from_chain_with_plaintext,
@@ -121,13 +125,8 @@ pub async fn validate_and_decrypt_shared_bill(
             .map_err(|e| Error::SharedBill(e.to_string()))?;
 
     // validate chain
-    let chain = BillBlockchain::new_from_blocks(
-        chain_with_plaintext
-            .iter()
-            .map(|wrapper| wrapper.block.to_owned())
-            .collect::<Vec<BillBlock>>(),
-    )
-    .map_err(|e| Error::SharedBill(format!("invalid chain: {e}")))?;
+    let chain = validate_shared_bill_chain(&payload.bill_id, &chain_with_plaintext)?;
+
     if !ctrl
         .notification_service
         .block_transport()
@@ -135,15 +134,6 @@ pub async fn validate_and_decrypt_shared_bill(
         .await?
     {
         return Err(Error::SharedBill("Different Bill on Nostr".into()));
-    }
-
-    // validate plaintext hash
-    for block_wrapper in chain_with_plaintext.iter() {
-        if block_wrapper.block.plaintext_hash
-            != Sha256Hash::from_bytes(&block_wrapper.plaintext_data_bytes)
-        {
-            return Err(Error::SharedBill("Plaintext hash mismatch".into()));
-        }
     }
 
     // get data
@@ -215,7 +205,7 @@ pub async fn validate_and_decrypt_shared_bill(
         drawer: convert::billidentparticipant_ebill2wire(core_drawer),
         payee: convert::billparticipant_ebill2wire(core_payee),
         endorsees: core_endorsees,
-        sum: bill_data.sum.as_sat(),
+        sum: bill_data.amount,
         maturity_date,
         file_urls: payload.file_urls,
     }))
@@ -233,13 +223,8 @@ pub async fn validate_endorsed_bill_matches_shared_bill(
     let deserialized: Vec<BillBlockPlaintextWrapper> = borsh::from_slice(&decrypted)
         .map_err(|e| Error::SharedBill(format!("deserialization: {e}")))?;
 
-    let shared_chain = BillBlockchain::new_from_blocks(
-        deserialized
-            .iter()
-            .map(|wrapper| wrapper.block.to_owned())
-            .collect::<Vec<BillBlock>>(),
-    )
-    .map_err(|e| Error::SharedBillData(format!("invalid chain: {e}")))?;
+    let shared_chain = validate_shared_bill_chain(&payload.bill_id, &deserialized)
+        .map_err(|e| Error::SharedBillData(e.to_string()))?;
 
     let local_bill_chain = ctrl
         .bill_service
@@ -276,13 +261,8 @@ pub async fn get_shared_bill_history(
     let deserialized: Vec<BillBlockPlaintextWrapper> = borsh::from_slice(&decrypted)
         .map_err(|e| Error::SharedBill(format!("deserialization: {e}")))?;
 
-    BillBlockchain::new_from_blocks(
-        deserialized
-            .iter()
-            .map(|wrapper| wrapper.block.to_owned())
-            .collect::<Vec<BillBlock>>(),
-    )
-    .map_err(|e| Error::SharedBillData(format!("invalid chain: {e}")))?;
+    validate_shared_bill_chain(&payload.bill_id, &deserialized)
+        .map_err(|e| Error::SharedBillData(e.to_string()))?;
 
     let bill_history = bcr_ebill_core::protocol::blockchain::bill::BillHistory {
         blocks: deserialized
@@ -776,12 +756,19 @@ pub async fn request_to_pay_bill(
     let IdentityWithAll { identity, key_pair } = ctrl.identity_service.get_full_identity().await?;
 
     let deadline_ts = Timestamp::from(request_to_pay_bill_payload.deadline);
+
+    let bill_keys = ctrl
+        .bill_service
+        .get_bill_keys(&request_to_pay_bill_payload.bill_id)
+        .await?;
+    let bill_private_key = bill_keys.get_private_key();
+
     let chain = ctrl
         .bill_service
         .execute_bill_action(
             &request_to_pay_bill_payload.bill_id,
             bcr_ebill_core::protocol::blockchain::bill::BillAction::RequestToPay(
-                Currency::sat(),
+                request_to_pay_bill_payload.exchange_rate,
                 deadline_ts,
                 Some(request_to_pay_bill_payload.payment_address),
             ),
@@ -798,15 +785,70 @@ pub async fn request_to_pay_bill(
     let block_id = latest_block.id().inner();
     let previous_block_hash =
         HashSha256::from_byte_array(latest_block.previous_hash().decode_to_array());
-    let bill_keys = ctrl
-        .bill_service
-        .get_bill_keys(&request_to_pay_bill_payload.bill_id)
-        .await?;
-    let bill_private_key = bill_keys.get_private_key();
+
+    let instruction = chain
+        .get_payment_instruction(latest_block.id(), &bill_keys)
+        .map_err(|e| Error::SharedBill(e.to_string()))?;
 
     Ok(Json(wire_bill::RequestToPayBitcreditBillResponse {
         block_id,
         previous_block_hash,
         bill_private_key,
+        settlement_amount: instruction.settlement_amount,
     }))
+}
+
+fn validate_shared_bill_chain(
+    bill_id: &BillId,
+    wrappers: &[BillBlockPlaintextWrapper],
+) -> Result<BillBlockchain> {
+    let first = wrappers
+        .first()
+        .ok_or_else(|| Error::SharedBill("Empty chain".into()))?;
+
+    if first.block.op_code != BillOpCode::Issue
+        || first.block.id != BlockId::first()
+        || first.block.previous_hash != Sha256Hash::from_bytes(bill_id.to_string().as_bytes())
+    {
+        return Err(Error::SharedBill("Invalid genesis block".into()));
+    }
+
+    let chain = BillBlockchain::new_from_blocks(
+        wrappers
+            .iter()
+            .map(|wrapper| wrapper.block.clone())
+            .collect(),
+    )
+    .map_err(|e| Error::SharedBill(format!("Invalid chain: {e}")))?;
+
+    for wrapper in wrappers {
+        if &wrapper.block.bill_id != bill_id {
+            return Err(Error::SharedBill("Block bill ID mismatch".into()));
+        }
+        if wrapper.block.plaintext_hash != Sha256Hash::from_bytes(&wrapper.plaintext_data_bytes) {
+            return Err(Error::SharedBill("Plaintext hash mismatch".into()));
+        }
+    }
+
+    let issue = first
+        .get_bill_data()
+        .map_err(|e| Error::SharedBill(format!("Invalid Issue: {e}")))?;
+    if &issue.id != bill_id {
+        return Err(Error::SharedBill("Issue bill ID mismatch".into()));
+    }
+
+    validate_plaintext_chain_money(wrappers)
+        .map_err(|e| Error::SharedBill(format!("Invalid bill monetary data: {e}")))?;
+
+    // Strictly decode every payload, including non-monetary operations
+    for wrapper in wrappers {
+        wrapper.get_history().map_err(|e| {
+            Error::SharedBill(format!(
+                "Invalid payload at block {}: {e}",
+                wrapper.block.id,
+            ))
+        })?;
+    }
+
+    Ok(chain)
 }
