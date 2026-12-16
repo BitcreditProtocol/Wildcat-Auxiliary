@@ -94,7 +94,11 @@ pub fn build_message(payload: &PushPayload, device: &Device) -> Value {
             "data": data,
             "notification": {"title": ALERT_TITLE, "body": ALERT_BODY},
             "apns": {
-                "headers": {"apns-push-type": "alert", "apns-priority": "10"},
+                "headers": {
+                    "apns-push-type": "alert",
+                    "apns-priority": "10",
+                    "apns-collapse-id": payload.event_id.to_hex(),
+                },
                 "payload": {
                     "aps": {
                         "alert": {"title": ALERT_TITLE, "body": ALERT_BODY},
@@ -437,6 +441,10 @@ mod tests {
         let message = &body["message"];
         assert_eq!(message["apns"]["headers"]["apns-push-type"], "alert");
         assert_eq!(message["apns"]["headers"]["apns-priority"], "10");
+        assert_eq!(
+            message["apns"]["headers"]["apns-collapse-id"],
+            payload().event_id.to_hex()
+        );
         assert_eq!(message["apns"]["payload"]["aps"]["mutable-content"], 1);
         assert!(message["apns"]["payload"]["aps"]["alert"]["body"].is_string());
         assert_eq!(message["data"]["kind"], "1059");
