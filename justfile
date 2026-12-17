@@ -23,7 +23,10 @@ run-ens-service:
     RUST_LOG=debug ENS_CONFIG_FILE=docker/ens-service/config.toml cargo run --package bcr-wdc-ens-service
 
 run-ebill-service:
-    EBILL_MNEMONIC="abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" RUST_LOG=debug EBILL_CONFIG_FILE=docker/ebill-service/config.toml cargo run --package bcr-wdc-ebill-service
+    EBILL_MNEMONIC="web donkey march feature friend guilt explain obey provide athlete east settle" RUST_LOG=debug EBILL_CONFIG_FILE=docker/ebill-service/config.toml cargo run --package bcr-wdc-ebill-service
+
+run-shared-ebill-client *args:
+    cargo run -p bcr-wdc-ebill-service --example shared_bill_client -- http://localhost:3338 {{args}}
 
 run-relay:
     RUST_LOG=debug cargo run --package bcr-wdc-relay

@@ -1,7 +1,6 @@
 use bcr_common::{
     client::admin::quote::Client as QuoteClient,
-    core::NodeId,
-    ecash::DEFAULT_CURRENCY_UNIT,
+    core::{NodeId, amount::Amount},
     wire::quotes::{InfoReply, InfoReplyDiscriminants, ListParam, UpdateQuoteResponse},
 };
 use std::collections::{HashMap, VecDeque};
@@ -63,7 +62,7 @@ pub async fn main_loop(
                 continue;
             };
 
-            if bill.sum > max_bill_offer_sum {
+            if bill.sum.amount > max_bill_offer_sum {
                 continue;
             }
 
@@ -85,11 +84,8 @@ pub async fn main_loop(
             last_requests.push_back(submitted);
 
             // offer the quote
-            let discounted = discount_sats(bill.sum, discount_percent, bill.maturity_date);
-            let offer = match quote_client
-                .offer(pending_quote.id, discounted, DEFAULT_CURRENCY_UNIT, None)
-                .await
-            {
+            let discounted = discount_amount(bill.sum.amount, discount_percent, bill.maturity_date);
+            let offer = match quote_client.offer(pending_quote.id, discounted, None).await {
                 Ok(o) => o,
                 Err(e) => {
                     tracing::error!("Failed to offer quote {}: {e}", pending_quote.id,);
@@ -101,11 +97,30 @@ pub async fn main_loop(
                     tracing::warn!("Offer for quote {} was denied", pending_quote.id);
                 }
                 UpdateQuoteResponse::Offered { discounted, .. } => {
-                    tracing::info!(
-                        "Created an offer for quote {} with {} sat discount",
-                        pending_quote.id,
-                        discounted
-                    );
+                    let offered_amount = Amount {
+                        amount: discounted,
+                        unit: bill.sum.unit,
+                    };
+                    let unit = offered_amount.unit.to_string().to_uppercase();
+                    match offered_amount.to_decimal() {
+                        Ok(amount) => {
+                            tracing::info!(
+                                "Created an offer for quote {} for {} {}",
+                                pending_quote.id,
+                                amount,
+                                unit,
+                            );
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                "Created an offer for quote {} for {} {} (minor units, formatting failed: {})",
+                                pending_quote.id,
+                                discounted,
+                                unit,
+                                e,
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -136,7 +151,7 @@ fn evict_expired(log: &mut VecDeque<TStamp>, now: TStamp, retention_period: time
 }
 
 // Act/360 helper to calculate discounted sum
-pub fn discount_sats(sum: u64, discount_percent: u64, maturity_date: time::Date) -> u64 {
+pub fn discount_amount(sum: u64, discount_percent: u64, maturity_date: time::Date) -> u64 {
     if discount_percent == 0 {
         return sum;
     }
@@ -179,46 +194,46 @@ mod tests {
     #[test]
     fn returns_sum_when_discount_percent_is_zero() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(180);
-        assert_eq!(discount_sats(100_000, 0, maturity_date), 100_000);
+        assert_eq!(discount_amount(100_000, 0, maturity_date), 100_000);
     }
 
     #[test]
     fn calculates_half_year_discount() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(180);
-        assert_eq!(discount_sats(100_000, 10, maturity_date), 95_000);
+        assert_eq!(discount_amount(100_000, 10, maturity_date), 95_000);
     }
 
     #[test]
     fn clamps_maturity_to_360_days() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(720);
-        assert_eq!(discount_sats(100_000, 10, maturity_date), 90_000);
+        assert_eq!(discount_amount(100_000, 10, maturity_date), 90_000);
     }
 
     #[test]
     fn clamps_past_maturity_to_one_day() {
         let maturity_date = time::OffsetDateTime::now_utc().date() - Duration::days(30);
-        assert_eq!(discount_sats(360_000, 10, maturity_date), 359_900);
+        assert_eq!(discount_amount(360_000, 10, maturity_date), 359_900);
     }
 
     #[test]
     fn clamps_maturity_and_percent() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(720);
-        assert_eq!(discount_sats(360_000, 150, maturity_date), 3600);
+        assert_eq!(discount_amount(360_000, 150, maturity_date), 3600);
     }
 
     #[test]
     fn one_day() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(1);
-        assert_eq!(discount_sats(360_000, 10, maturity_date), 359_900);
+        assert_eq!(discount_amount(360_000, 10, maturity_date), 359_900);
     }
 
     #[test]
     fn returns_at_least_one_sat_fee() {
         let maturity_date = time::OffsetDateTime::now_utc().date() + Duration::days(1);
-        assert_eq!(discount_sats(0, 4, maturity_date), 0);
-        assert_eq!(discount_sats(1, 4, maturity_date), 1);
-        assert_eq!(discount_sats(2, 4, maturity_date), 1);
-        assert_eq!(discount_sats(100, 4, maturity_date), 99);
-        assert_eq!(discount_sats(1000, 4, maturity_date), 999);
+        assert_eq!(discount_amount(0, 4, maturity_date), 0);
+        assert_eq!(discount_amount(1, 4, maturity_date), 1);
+        assert_eq!(discount_amount(2, 4, maturity_date), 1);
+        assert_eq!(discount_amount(100, 4, maturity_date), 99);
+        assert_eq!(discount_amount(1000, 4, maturity_date), 999);
     }
 }

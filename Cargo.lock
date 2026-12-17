@@ -696,8 +696,8 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bcr-common"
-version = "0.13.0-rc1"
-source = "git+https://github.com/BitcreditProtocol/bcr-common.git?rev=0b2aa9957dff71b7b9e8f7439bd8950ce81dcd93#0b2aa9957dff71b7b9e8f7439bd8950ce81dcd93"
+version = "0.14.0"
+source = "git+https://github.com/BitcreditProtocol/bcr-common.git?rev=484b7b1392385b7d2cd2b6949e19e8596c358048#484b7b1392385b7d2cd2b6949e19e8596c358048"
 dependencies = [
  "bip39 3.0.0",
  "bitcoin",
@@ -709,6 +709,7 @@ dependencies = [
  "nostr 0.45.8",
  "rand 0.8.8",
  "reqwest 0.13.5",
+ "rust_decimal",
  "secp256k1 0.29.100",
  "serde",
  "serde_json",
@@ -724,8 +725,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-api"
-version = "0.6.3"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?tag=v0.6.3#fc30f85fe50a6469b17bc1db44d25947a6f345b0"
+version = "0.7.0"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d#d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -756,8 +757,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-core"
-version = "0.6.3"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?tag=v0.6.3#fc30f85fe50a6469b17bc1db44d25947a6f345b0"
+version = "0.7.0"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d#d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d"
 dependencies = [
  "ammonia",
  "bcr-common",
@@ -771,7 +772,6 @@ dependencies = [
  "miniscript",
  "nostr 0.45.8",
  "once_cell",
- "rust_decimal",
  "serde",
  "serde_json",
  "serde_repr",
@@ -784,8 +784,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-persistence"
-version = "0.6.3"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?tag=v0.6.3#fc30f85fe50a6469b17bc1db44d25947a6f345b0"
+version = "0.7.0"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d#d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -808,8 +808,8 @@ dependencies = [
 
 [[package]]
 name = "bcr-ebill-transport"
-version = "0.6.3"
-source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?tag=v0.6.3#fc30f85fe50a6469b17bc1db44d25947a6f345b0"
+version = "0.7.0"
+source = "git+https://github.com/BitcreditProtocol/Bitcredit-Core.git?rev=d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d#d02e46fc315cd3a6ccc09c27bccb6ba9b9b7db6d"
 dependencies = [
  "async-broadcast",
  "async-trait",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-demo-faucet"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "bcr-common",
  "config",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-ebill-service"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -882,7 +882,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-eic-service"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -913,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-ens-service"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-relay"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "bcr-wdc-shared"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
