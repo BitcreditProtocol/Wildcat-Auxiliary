@@ -11,7 +11,7 @@ axum = { workspace = true, features = ["ws", "tokio"] }
 axum-raw-websocket = "0.8"
 bitcoin = { workspace = true, features = ["base64", "serde"] }
 clap = { version = "4.5.39", features = ["derive", "env"] }
-deadpool-postgres = "0.14"
+deadpool-postgres = "0.15"
 futures.workspace = true
 jsonwebtoken = "9"
 nostr = { git = "https://github.com/BitcreditProtocol/nostr.git", rev = "d60e3ebc77c7833db917c3030c145883b8f0ee62", features = ["os-rng"] }

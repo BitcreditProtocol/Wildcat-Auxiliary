@@ -951,7 +951,7 @@ dependencies = [
  "base64-url",
  "bitcoin",
  "clap",
- "deadpool-postgres",
+ "deadpool-postgres 0.15.0",
  "futures",
  "jsonwebtoken",
  "nostr 0.45.4",
@@ -2072,6 +2072,20 @@ name = "deadpool-postgres"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65a536565624b97fc19f758cd01b15d12908d3344425066efc8162236fbd3749"
+dependencies = [
+ "async-trait",
+ "deadpool",
+ "getrandom 0.4.3",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "deadpool-postgres"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73ae0d1a6b3abf2e959a982672706e462c200844d26372a4120d4c7585d41342"
 dependencies = [
  "async-trait",
  "deadpool",
@@ -4151,7 +4165,7 @@ name = "nostr-postgres-db"
 version = "0.2.0"
 source = "git+https://github.com/BitcreditProtocol/nostr-postgres-db.git?rev=c58d1c922b3f791cb16c6e1767955d05972412ad#c58d1c922b3f791cb16c6e1767955d05972412ad"
 dependencies = [
- "deadpool-postgres",
+ "deadpool-postgres 0.14.2",
  "flatbuffers",
  "nostr 0.45.4",
  "nostr-database 0.45.1",
